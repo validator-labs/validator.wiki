@@ -1,0 +1,2024 @@
+
+<!DOCTYPE html>
+<html>
+	<head>
+		<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+		<title>v1alpha1: Go Coverage Report</title>
+		<style>
+			body {
+				background: black;
+				color: rgb(80, 80, 80);
+			}
+			body, pre, #legend span {
+				font-family: Menlo, monospace;
+				font-weight: bold;
+			}
+			#topbar {
+				background: black;
+				position: fixed;
+				top: 0; left: 0; right: 0;
+				height: 42px;
+				border-bottom: 1px solid rgb(80, 80, 80);
+			}
+			#content {
+				margin-top: 50px;
+			}
+			#nav, #legend {
+				float: left;
+				margin-left: 10px;
+			}
+			#legend {
+				margin-top: 12px;
+			}
+			#nav {
+				margin-top: 10px;
+			}
+			#legend span {
+				margin: 0 5px;
+			}
+			.cov0 { color: rgb(192, 0, 0) }
+.cov1 { color: rgb(128, 128, 128) }
+.cov2 { color: rgb(116, 140, 131) }
+.cov3 { color: rgb(104, 152, 134) }
+.cov4 { color: rgb(92, 164, 137) }
+.cov5 { color: rgb(80, 176, 140) }
+.cov6 { color: rgb(68, 188, 143) }
+.cov7 { color: rgb(56, 200, 146) }
+.cov8 { color: rgb(44, 212, 149) }
+.cov9 { color: rgb(32, 224, 152) }
+.cov10 { color: rgb(20, 236, 155) }
+
+		</style>
+	</head>
+	<body>
+		<div id="topbar">
+			<div id="nav">
+				<select id="files">
+				
+				<option value="file0">github.com/spectrocloud-labs/validator/api/v1alpha1/validationresult_types.go (91.7%)</option>
+				
+				<option value="file1">github.com/spectrocloud-labs/validator/api/v1alpha1/validatorconfig_types.go (100.0%)</option>
+				
+				<option value="file2">github.com/spectrocloud-labs/validator/api/v1alpha1/zz_generated.deepcopy.go (56.0%)</option>
+				
+				<option value="file3">github.com/spectrocloud-labs/validator/internal/controller/validationresult_controller.go (71.0%)</option>
+				
+				<option value="file4">github.com/spectrocloud-labs/validator/internal/controller/validatorconfig_controller.go (79.5%)</option>
+				
+				<option value="file5">github.com/spectrocloud-labs/validator/internal/kube/kube.go (100.0%)</option>
+				
+				<option value="file6">github.com/spectrocloud-labs/validator/internal/sinks/sink.go (80.0%)</option>
+				
+				<option value="file7">github.com/spectrocloud-labs/validator/internal/sinks/slack.go (0.0%)</option>
+				
+				<option value="file8">github.com/spectrocloud-labs/validator/pkg/helm/helm.go (56.7%)</option>
+				
+				<option value="file9">github.com/spectrocloud-labs/validator/pkg/helm/secrets.go (73.1%)</option>
+				
+				<option value="file10">github.com/spectrocloud-labs/validator/pkg/helm/time.go (15.4%)</option>
+				
+				<option value="file11">github.com/spectrocloud-labs/validator/pkg/util/ptr/ptr.go (100.0%)</option>
+				
+				<option value="file12">github.com/spectrocloud-labs/validator/pkg/validationresult/validation_result.go (40.0%)</option>
+				
+				</select>
+			</div>
+			<div id="legend">
+				<span>not tracked</span>
+			
+				<span class="cov0">not covered</span>
+				<span class="cov8">covered</span>
+			
+			</div>
+		</div>
+		<div id="content">
+		
+		<pre class="file" id="file0" style="display: none">/*
+Copyright 2023.
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+*/
+
+package v1alpha1
+
+import (
+        "crypto"
+        "encoding/base64"
+        "fmt"
+
+        corev1 "k8s.io/api/core/v1"
+        metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+)
+
+// ValidationResultSpec defines the desired state of ValidationResult
+type ValidationResultSpec struct {
+        Plugin string `json:"plugin"`
+        // The number of rules in the validator plugin spec, hence the number of expected ValidationResults.
+        // +kubebuilder:validation:Minimum=1
+        ExpectedResults int `json:"expectedResults"`
+}
+
+type ValidationState string
+
+const (
+        ValidationFailed     ValidationState = "Failed"
+        ValidationInProgress ValidationState = "InProgress"
+        ValidationSucceeded  ValidationState = "Succeeded"
+)
+
+type SinkState string
+
+const (
+        SinkEmitNone      SinkState = "N/A"
+        SinkEmitFailed    SinkState = "Failed"
+        SinkEmitSucceeded SinkState = "Succeeded"
+)
+
+// ValidationResultStatus defines the observed state of ValidationResult
+type ValidationResultStatus struct {
+        State     ValidationState `json:"state"`
+        SinkState SinkState       `json:"sinkState,omitempty"`
+
+        // +optional
+        // +patchMergeKey=type
+        // +patchStrategy=merge
+        Conditions []ValidationCondition `json:"conditions,omitempty" patchStrategy:"merge" patchMergeKey:"type"`
+}
+
+type ValidationCondition struct {
+        // Unique, one-word description of the validation type associated with the condition.
+        ValidationType string `json:"validationType"`
+        // Unique, one-word description of the validation rule associated with the condition.
+        ValidationRule string `json:"validationRule"`
+        // Human-readable message indicating details about the last transition.
+        Message string `json:"message,omitempty"`
+        // Human-readable messages indicating additional details for the last transition.
+        Details []string `json:"details,omitempty"`
+        // Human-readable messages indicating additional failure details for the last transition.
+        Failures []string `json:"failures,omitempty"`
+        // True if the validation rule succeeded, otherwise False
+        Status corev1.ConditionStatus `json:"status"`
+        // Timestamp of most recent execution of the validation rule associated with the condition.
+        LastValidationTime metav1.Time `json:"lastValidationTime"`
+}
+
+// DefaultValidationCondition returns a default ValidationCondition
+func DefaultValidationCondition() ValidationCondition <span class="cov0" title="0">{
+        return ValidationCondition{
+                Details:            make([]string, 0),
+                Status:             corev1.ConditionTrue,
+                LastValidationTime: metav1.Now(),
+        }
+}</span>
+
+//+kubebuilder:object:root=true
+//+kubebuilder:subresource:status
+//+kubebuilder:printcolumn:name="Age",type="date",JSONPath=".metadata.creationTimestamp",description="Age"
+//+kubebuilder:printcolumn:name="Plugin",type="string",JSONPath=".spec.plugin",description="Plugin"
+//+kubebuilder:printcolumn:name="State",type="string",JSONPath=".status.state",description="State"
+
+// ValidationResult is the Schema for the validationresults API
+type ValidationResult struct {
+        metav1.TypeMeta   `json:",inline"`
+        metav1.ObjectMeta `json:"metadata,omitempty"`
+
+        Spec   ValidationResultSpec   `json:"spec,omitempty"`
+        Status ValidationResultStatus `json:"status,omitempty"`
+}
+
+func (r *ValidationResult) Hash() string <span class="cov8" title="1">{
+        digester := crypto.MD5.New()
+
+        fmt.Fprint(digester, r.ObjectMeta.UID)
+        fmt.Fprint(digester, r.Spec)
+        fmt.Fprint(digester, r.Status.State)
+
+        for _, condition := range r.Status.Conditions </span><span class="cov8" title="1">{
+                c := condition.DeepCopy()
+                c.LastValidationTime = metav1.Time{}
+                fmt.Fprint(digester, c)
+        }</span>
+
+        <span class="cov8" title="1">hash := digester.Sum(nil)
+        return base64.StdEncoding.EncodeToString(hash)</span>
+}
+
+//+kubebuilder:object:root=true
+
+// ValidationResultList contains a list of ValidationResult
+type ValidationResultList struct {
+        metav1.TypeMeta `json:",inline"`
+        metav1.ListMeta `json:"metadata,omitempty"`
+        Items           []ValidationResult `json:"items"`
+}
+
+func init() <span class="cov8" title="1">{
+        SchemeBuilder.Register(&amp;ValidationResult{}, &amp;ValidationResultList{})
+}</span>
+</pre>
+		
+		<pre class="file" id="file1" style="display: none">/*
+Copyright 2023.
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+*/
+
+package v1alpha1
+
+import (
+        corev1 "k8s.io/api/core/v1"
+        metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+)
+
+// ValidatorConfigSpec defines the desired state of ValidatorConfig
+type ValidatorConfigSpec struct {
+        Plugins []HelmRelease `json:"plugins,omitempty"`
+        Sink    *Sink         `json:"sink,omitempty"`
+}
+
+type Sink struct {
+        // +kubebuilder:validation:Enum=slack
+        Type string `json:"type"`
+        // Name of a K8s secret containing configuration details for the sink
+        SecretName string `json:"secretName"`
+}
+
+type HelmRelease struct {
+        Chart  HelmChart `json:"chart"`
+        Values string    `json:"values"`
+}
+
+type HelmChart struct {
+        Name       string `json:"name"`
+        Repository string `json:"repository"`
+        Version    string `json:"version"`
+}
+
+// ValidatorConfigStatus defines the observed state of ValidatorConfig
+type ValidatorConfigStatus struct {
+        // +optional
+        // +patchMergeKey=type
+        // +patchStrategy=merge
+        Conditions []ValidatorPluginCondition `json:"conditions,omitempty" patchStrategy:"merge" patchMergeKey:"type"`
+}
+
+type ValidatorPluginCondition struct {
+        // Type of condition in CamelCase or in foo.example.com/CamelCase.
+        // Many .condition.type values are consistent across resources like Available, but because arbitrary conditions
+        // can be useful (see .node.status.conditions), the ability to deconflict is important.
+        // +required
+        Type ConditionType `json:"type"`
+
+        // Name of the Validator plugin.
+        // +required
+        PluginName string `json:"pluginName"`
+
+        // Status of the condition, one of True, False, Unknown.
+        // +required
+        Status corev1.ConditionStatus `json:"status"`
+
+        // A human readable message indicating details about the transition.
+        // This field may be empty.
+        // +optional
+        Message string `json:"message,omitempty"`
+
+        // Last time the condition transitioned from one status to another.
+        // This should be when the underlying condition changed. If that is not known, then using the time when
+        // the API field changed is acceptable.
+        // +required
+        LastTransitionTime metav1.Time `json:"lastUpdatedTime"`
+}
+
+// ConditionType is a valid value for Condition.Type.
+type ConditionType string
+
+// HelmChartDeployedCondition defines the helm chart deployed condition type that defines if the helm chart was deployed correctly.
+const HelmChartDeployedCondition ConditionType = "HelmChartDeployed"
+
+//+kubebuilder:object:root=true
+//+kubebuilder:subresource:status
+
+// ValidatorConfig is the Schema for the validatorconfigs API
+type ValidatorConfig struct {
+        metav1.TypeMeta   `json:",inline"`
+        metav1.ObjectMeta `json:"metadata,omitempty"`
+
+        Spec   ValidatorConfigSpec   `json:"spec,omitempty"`
+        Status ValidatorConfigStatus `json:"status,omitempty"`
+}
+
+//+kubebuilder:object:root=true
+
+// ValidatorConfigList contains a list of ValidatorConfig
+type ValidatorConfigList struct {
+        metav1.TypeMeta `json:",inline"`
+        metav1.ListMeta `json:"metadata,omitempty"`
+        Items           []ValidatorConfig `json:"items"`
+}
+
+func init() <span class="cov8" title="1">{
+        SchemeBuilder.Register(&amp;ValidatorConfig{}, &amp;ValidatorConfigList{})
+}</span>
+</pre>
+		
+		<pre class="file" id="file2" style="display: none">//go:build !ignore_autogenerated
+// +build !ignore_autogenerated
+
+/*
+Copyright 2023.
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+*/
+
+// Code generated by controller-gen. DO NOT EDIT.
+
+package v1alpha1
+
+import (
+        runtime "k8s.io/apimachinery/pkg/runtime"
+)
+
+// DeepCopyInto is an autogenerated deepcopy function, copying the receiver, writing into out. in must be non-nil.
+func (in *HelmChart) DeepCopyInto(out *HelmChart) <span class="cov0" title="0">{
+        *out = *in
+}</span>
+
+// DeepCopy is an autogenerated deepcopy function, copying the receiver, creating a new HelmChart.
+func (in *HelmChart) DeepCopy() *HelmChart <span class="cov0" title="0">{
+        if in == nil </span><span class="cov0" title="0">{
+                return nil
+        }</span>
+        <span class="cov0" title="0">out := new(HelmChart)
+        in.DeepCopyInto(out)
+        return out</span>
+}
+
+// DeepCopyInto is an autogenerated deepcopy function, copying the receiver, writing into out. in must be non-nil.
+func (in *HelmRelease) DeepCopyInto(out *HelmRelease) <span class="cov0" title="0">{
+        *out = *in
+        out.Chart = in.Chart
+}</span>
+
+// DeepCopy is an autogenerated deepcopy function, copying the receiver, creating a new HelmRelease.
+func (in *HelmRelease) DeepCopy() *HelmRelease <span class="cov0" title="0">{
+        if in == nil </span><span class="cov0" title="0">{
+                return nil
+        }</span>
+        <span class="cov0" title="0">out := new(HelmRelease)
+        in.DeepCopyInto(out)
+        return out</span>
+}
+
+// DeepCopyInto is an autogenerated deepcopy function, copying the receiver, writing into out. in must be non-nil.
+func (in *Sink) DeepCopyInto(out *Sink) <span class="cov0" title="0">{
+        *out = *in
+}</span>
+
+// DeepCopy is an autogenerated deepcopy function, copying the receiver, creating a new Sink.
+func (in *Sink) DeepCopy() *Sink <span class="cov0" title="0">{
+        if in == nil </span><span class="cov0" title="0">{
+                return nil
+        }</span>
+        <span class="cov0" title="0">out := new(Sink)
+        in.DeepCopyInto(out)
+        return out</span>
+}
+
+// DeepCopyInto is an autogenerated deepcopy function, copying the receiver, writing into out. in must be non-nil.
+func (in *ValidationCondition) DeepCopyInto(out *ValidationCondition) <span class="cov8" title="1">{
+        *out = *in
+        if in.Details != nil </span><span class="cov8" title="1">{
+                in, out := &amp;in.Details, &amp;out.Details
+                *out = make([]string, len(*in))
+                copy(*out, *in)
+        }</span>
+        <span class="cov8" title="1">if in.Failures != nil </span><span class="cov8" title="1">{
+                in, out := &amp;in.Failures, &amp;out.Failures
+                *out = make([]string, len(*in))
+                copy(*out, *in)
+        }</span>
+        <span class="cov8" title="1">in.LastValidationTime.DeepCopyInto(&amp;out.LastValidationTime)</span>
+}
+
+// DeepCopy is an autogenerated deepcopy function, copying the receiver, creating a new ValidationCondition.
+func (in *ValidationCondition) DeepCopy() *ValidationCondition <span class="cov8" title="1">{
+        if in == nil </span><span class="cov0" title="0">{
+                return nil
+        }</span>
+        <span class="cov8" title="1">out := new(ValidationCondition)
+        in.DeepCopyInto(out)
+        return out</span>
+}
+
+// DeepCopyInto is an autogenerated deepcopy function, copying the receiver, writing into out. in must be non-nil.
+func (in *ValidationResult) DeepCopyInto(out *ValidationResult) <span class="cov8" title="1">{
+        *out = *in
+        out.TypeMeta = in.TypeMeta
+        in.ObjectMeta.DeepCopyInto(&amp;out.ObjectMeta)
+        out.Spec = in.Spec
+        in.Status.DeepCopyInto(&amp;out.Status)
+}</span>
+
+// DeepCopy is an autogenerated deepcopy function, copying the receiver, creating a new ValidationResult.
+func (in *ValidationResult) DeepCopy() *ValidationResult <span class="cov8" title="1">{
+        if in == nil </span><span class="cov0" title="0">{
+                return nil
+        }</span>
+        <span class="cov8" title="1">out := new(ValidationResult)
+        in.DeepCopyInto(out)
+        return out</span>
+}
+
+// DeepCopyObject is an autogenerated deepcopy function, copying the receiver, creating a new runtime.Object.
+func (in *ValidationResult) DeepCopyObject() runtime.Object <span class="cov8" title="1">{
+        if c := in.DeepCopy(); c != nil </span><span class="cov8" title="1">{
+                return c
+        }</span>
+        <span class="cov0" title="0">return nil</span>
+}
+
+// DeepCopyInto is an autogenerated deepcopy function, copying the receiver, writing into out. in must be non-nil.
+func (in *ValidationResultList) DeepCopyInto(out *ValidationResultList) <span class="cov8" title="1">{
+        *out = *in
+        out.TypeMeta = in.TypeMeta
+        in.ListMeta.DeepCopyInto(&amp;out.ListMeta)
+        if in.Items != nil </span><span class="cov0" title="0">{
+                in, out := &amp;in.Items, &amp;out.Items
+                *out = make([]ValidationResult, len(*in))
+                for i := range *in </span><span class="cov0" title="0">{
+                        (*in)[i].DeepCopyInto(&amp;(*out)[i])
+                }</span>
+        }
+}
+
+// DeepCopy is an autogenerated deepcopy function, copying the receiver, creating a new ValidationResultList.
+func (in *ValidationResultList) DeepCopy() *ValidationResultList <span class="cov8" title="1">{
+        if in == nil </span><span class="cov0" title="0">{
+                return nil
+        }</span>
+        <span class="cov8" title="1">out := new(ValidationResultList)
+        in.DeepCopyInto(out)
+        return out</span>
+}
+
+// DeepCopyObject is an autogenerated deepcopy function, copying the receiver, creating a new runtime.Object.
+func (in *ValidationResultList) DeepCopyObject() runtime.Object <span class="cov8" title="1">{
+        if c := in.DeepCopy(); c != nil </span><span class="cov8" title="1">{
+                return c
+        }</span>
+        <span class="cov0" title="0">return nil</span>
+}
+
+// DeepCopyInto is an autogenerated deepcopy function, copying the receiver, writing into out. in must be non-nil.
+func (in *ValidationResultSpec) DeepCopyInto(out *ValidationResultSpec) <span class="cov0" title="0">{
+        *out = *in
+}</span>
+
+// DeepCopy is an autogenerated deepcopy function, copying the receiver, creating a new ValidationResultSpec.
+func (in *ValidationResultSpec) DeepCopy() *ValidationResultSpec <span class="cov0" title="0">{
+        if in == nil </span><span class="cov0" title="0">{
+                return nil
+        }</span>
+        <span class="cov0" title="0">out := new(ValidationResultSpec)
+        in.DeepCopyInto(out)
+        return out</span>
+}
+
+// DeepCopyInto is an autogenerated deepcopy function, copying the receiver, writing into out. in must be non-nil.
+func (in *ValidationResultStatus) DeepCopyInto(out *ValidationResultStatus) <span class="cov8" title="1">{
+        *out = *in
+        if in.Conditions != nil </span><span class="cov8" title="1">{
+                in, out := &amp;in.Conditions, &amp;out.Conditions
+                *out = make([]ValidationCondition, len(*in))
+                for i := range *in </span><span class="cov8" title="1">{
+                        (*in)[i].DeepCopyInto(&amp;(*out)[i])
+                }</span>
+        }
+}
+
+// DeepCopy is an autogenerated deepcopy function, copying the receiver, creating a new ValidationResultStatus.
+func (in *ValidationResultStatus) DeepCopy() *ValidationResultStatus <span class="cov0" title="0">{
+        if in == nil </span><span class="cov0" title="0">{
+                return nil
+        }</span>
+        <span class="cov0" title="0">out := new(ValidationResultStatus)
+        in.DeepCopyInto(out)
+        return out</span>
+}
+
+// DeepCopyInto is an autogenerated deepcopy function, copying the receiver, writing into out. in must be non-nil.
+func (in *ValidatorConfig) DeepCopyInto(out *ValidatorConfig) <span class="cov8" title="1">{
+        *out = *in
+        out.TypeMeta = in.TypeMeta
+        in.ObjectMeta.DeepCopyInto(&amp;out.ObjectMeta)
+        in.Spec.DeepCopyInto(&amp;out.Spec)
+        in.Status.DeepCopyInto(&amp;out.Status)
+}</span>
+
+// DeepCopy is an autogenerated deepcopy function, copying the receiver, creating a new ValidatorConfig.
+func (in *ValidatorConfig) DeepCopy() *ValidatorConfig <span class="cov8" title="1">{
+        if in == nil </span><span class="cov0" title="0">{
+                return nil
+        }</span>
+        <span class="cov8" title="1">out := new(ValidatorConfig)
+        in.DeepCopyInto(out)
+        return out</span>
+}
+
+// DeepCopyObject is an autogenerated deepcopy function, copying the receiver, creating a new runtime.Object.
+func (in *ValidatorConfig) DeepCopyObject() runtime.Object <span class="cov8" title="1">{
+        if c := in.DeepCopy(); c != nil </span><span class="cov8" title="1">{
+                return c
+        }</span>
+        <span class="cov0" title="0">return nil</span>
+}
+
+// DeepCopyInto is an autogenerated deepcopy function, copying the receiver, writing into out. in must be non-nil.
+func (in *ValidatorConfigList) DeepCopyInto(out *ValidatorConfigList) <span class="cov8" title="1">{
+        *out = *in
+        out.TypeMeta = in.TypeMeta
+        in.ListMeta.DeepCopyInto(&amp;out.ListMeta)
+        if in.Items != nil </span><span class="cov0" title="0">{
+                in, out := &amp;in.Items, &amp;out.Items
+                *out = make([]ValidatorConfig, len(*in))
+                for i := range *in </span><span class="cov0" title="0">{
+                        (*in)[i].DeepCopyInto(&amp;(*out)[i])
+                }</span>
+        }
+}
+
+// DeepCopy is an autogenerated deepcopy function, copying the receiver, creating a new ValidatorConfigList.
+func (in *ValidatorConfigList) DeepCopy() *ValidatorConfigList <span class="cov8" title="1">{
+        if in == nil </span><span class="cov0" title="0">{
+                return nil
+        }</span>
+        <span class="cov8" title="1">out := new(ValidatorConfigList)
+        in.DeepCopyInto(out)
+        return out</span>
+}
+
+// DeepCopyObject is an autogenerated deepcopy function, copying the receiver, creating a new runtime.Object.
+func (in *ValidatorConfigList) DeepCopyObject() runtime.Object <span class="cov8" title="1">{
+        if c := in.DeepCopy(); c != nil </span><span class="cov8" title="1">{
+                return c
+        }</span>
+        <span class="cov0" title="0">return nil</span>
+}
+
+// DeepCopyInto is an autogenerated deepcopy function, copying the receiver, writing into out. in must be non-nil.
+func (in *ValidatorConfigSpec) DeepCopyInto(out *ValidatorConfigSpec) <span class="cov8" title="1">{
+        *out = *in
+        if in.Plugins != nil </span><span class="cov8" title="1">{
+                in, out := &amp;in.Plugins, &amp;out.Plugins
+                *out = make([]HelmRelease, len(*in))
+                copy(*out, *in)
+        }</span>
+        <span class="cov8" title="1">if in.Sink != nil </span><span class="cov8" title="1">{
+                in, out := &amp;in.Sink, &amp;out.Sink
+                *out = new(Sink)
+                **out = **in
+        }</span>
+}
+
+// DeepCopy is an autogenerated deepcopy function, copying the receiver, creating a new ValidatorConfigSpec.
+func (in *ValidatorConfigSpec) DeepCopy() *ValidatorConfigSpec <span class="cov0" title="0">{
+        if in == nil </span><span class="cov0" title="0">{
+                return nil
+        }</span>
+        <span class="cov0" title="0">out := new(ValidatorConfigSpec)
+        in.DeepCopyInto(out)
+        return out</span>
+}
+
+// DeepCopyInto is an autogenerated deepcopy function, copying the receiver, writing into out. in must be non-nil.
+func (in *ValidatorConfigStatus) DeepCopyInto(out *ValidatorConfigStatus) <span class="cov8" title="1">{
+        *out = *in
+        if in.Conditions != nil </span><span class="cov8" title="1">{
+                in, out := &amp;in.Conditions, &amp;out.Conditions
+                *out = make([]ValidatorPluginCondition, len(*in))
+                for i := range *in </span><span class="cov8" title="1">{
+                        (*in)[i].DeepCopyInto(&amp;(*out)[i])
+                }</span>
+        }
+}
+
+// DeepCopy is an autogenerated deepcopy function, copying the receiver, creating a new ValidatorConfigStatus.
+func (in *ValidatorConfigStatus) DeepCopy() *ValidatorConfigStatus <span class="cov0" title="0">{
+        if in == nil </span><span class="cov0" title="0">{
+                return nil
+        }</span>
+        <span class="cov0" title="0">out := new(ValidatorConfigStatus)
+        in.DeepCopyInto(out)
+        return out</span>
+}
+
+// DeepCopyInto is an autogenerated deepcopy function, copying the receiver, writing into out. in must be non-nil.
+func (in *ValidatorPluginCondition) DeepCopyInto(out *ValidatorPluginCondition) <span class="cov8" title="1">{
+        *out = *in
+        in.LastTransitionTime.DeepCopyInto(&amp;out.LastTransitionTime)
+}</span>
+
+// DeepCopy is an autogenerated deepcopy function, copying the receiver, creating a new ValidatorPluginCondition.
+func (in *ValidatorPluginCondition) DeepCopy() *ValidatorPluginCondition <span class="cov0" title="0">{
+        if in == nil </span><span class="cov0" title="0">{
+                return nil
+        }</span>
+        <span class="cov0" title="0">out := new(ValidatorPluginCondition)
+        in.DeepCopyInto(out)
+        return out</span>
+}
+</pre>
+		
+		<pre class="file" id="file3" style="display: none">/*
+Copyright 2023.
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+*/
+
+package controller
+
+import (
+        "context"
+        "time"
+
+        "github.com/go-logr/logr"
+        corev1 "k8s.io/api/core/v1"
+        apierrs "k8s.io/apimachinery/pkg/api/errors"
+        "k8s.io/apimachinery/pkg/runtime"
+        "k8s.io/apimachinery/pkg/types"
+        ctrl "sigs.k8s.io/controller-runtime"
+        "sigs.k8s.io/controller-runtime/pkg/client"
+
+        v1alpha1 "github.com/spectrocloud-labs/validator/api/v1alpha1"
+        "github.com/spectrocloud-labs/validator/internal/sinks"
+        "github.com/spectrocloud-labs/validator/pkg/constants"
+)
+
+const (
+        // ValidationResultHash is used to determine whether to re-emit updates to a validation result sink.
+        ValidationResultHash = "validator/validation-result-hash"
+
+        statusUpdateRetries = 3
+)
+
+var (
+        vr        *v1alpha1.ValidationResult
+        vrKey     types.NamespacedName
+        sinkState v1alpha1.SinkState
+)
+
+// ValidationResultReconciler reconciles a ValidationResult object
+type ValidationResultReconciler struct {
+        client.Client
+        Log        logr.Logger
+        Namespace  string
+        Scheme     *runtime.Scheme
+        SinkClient *sinks.Client
+}
+
+//+kubebuilder:rbac:groups=validation.spectrocloud.labs,resources=validationresults,verbs=get;list;watch;create;update;patch;delete
+//+kubebuilder:rbac:groups=validation.spectrocloud.labs,resources=validationresults/status,verbs=get;update;patch
+//+kubebuilder:rbac:groups=validation.spectrocloud.labs,resources=validationresults/finalizers,verbs=update
+
+func (r *ValidationResultReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) <span class="cov8" title="1">{
+        r.Log.V(0).Info("Reconciling ValidationResult", "name", req.Name, "namespace", req.Namespace)
+
+        vc := &amp;v1alpha1.ValidatorConfig{}
+        vcKey := types.NamespacedName{Namespace: r.Namespace, Name: constants.ValidatorConfig}
+        if err := r.Get(ctx, vcKey, vc); err != nil </span><span class="cov0" title="0">{
+                // ignore not-found errors, since they can't be fixed by an immediate requeue
+                if apierrs.IsNotFound(err) </span><span class="cov0" title="0">{
+                        return ctrl.Result{}, nil
+                }</span>
+                <span class="cov0" title="0">r.Log.Error(err, "failed to fetch ValidatorConfig")
+                return ctrl.Result{}, client.IgnoreNotFound(err)</span>
+        }
+
+        <span class="cov8" title="1">vr = &amp;v1alpha1.ValidationResult{}
+        vrKey = req.NamespacedName
+
+        if err := r.Get(ctx, req.NamespacedName, vr); err != nil </span><span class="cov0" title="0">{
+                // ignore not-found errors, since they can't be fixed by an immediate requeue
+                if apierrs.IsNotFound(err) </span><span class="cov0" title="0">{
+                        return ctrl.Result{}, nil
+                }</span>
+                <span class="cov0" title="0">r.Log.Error(err, "failed to fetch ValidationResult")
+                return ctrl.Result{}, client.IgnoreNotFound(err)</span>
+        }
+
+        <span class="cov8" title="1">currHash := vr.Hash()
+        prevHash, ok := vr.ObjectMeta.Annotations[ValidationResultHash]
+        sinkState = v1alpha1.SinkEmitNone
+
+        defer func() </span><span class="cov8" title="1">{
+                // Always update the ValidationResult's Status with a retry due to race condition with
+                // SafeUpdateValidationResult, which also updates the VR's Status and is continuously
+                // being called by the validator plugins.
+                for i := 0; i &lt; statusUpdateRetries; i++ </span><span class="cov8" title="1">{
+                        if err := r.updateStatus(ctx); err == nil </span><span class="cov8" title="1">{
+                                break</span>
+                        }
+                }
+        }()
+
+        <span class="cov8" title="1">r.Log.V(0).Info("Plugin", "name", vr.Spec.Plugin)
+
+        if vr.Status.State == v1alpha1.ValidationFailed || vr.Status.State == v1alpha1.ValidationSucceeded </span><span class="cov8" title="1">{
+                r.Log.V(0).Info("ValidationResult complete", "name", vr.Name, "state", vr.Status.State)
+
+                for _, c := range vr.Status.Conditions </span><span class="cov8" title="1">{
+                        r.Log.V(0).Info("ValidationResult metadata", "type", c.ValidationType,
+                                "rule", c.ValidationRule, "status", c.Status,
+                                "message", c.Message, "details", c.Details,
+                                "failures", c.Failures, "time", c.LastValidationTime,
+                        )
+                }</span>
+
+                // Emit ValidationResult to a sink - either upon the completion of the 1st reconciliation, or if its hash changes.
+                // Do not emit until the number of conditions matches the expected number of results, otherwise N
+                // emissions will occur during the 1st reconciliation, where N is the number of rules in the validator.
+                <span class="cov8" title="1">if vc.Spec.Sink != nil &amp;&amp; len(vr.Status.Conditions) == vr.Spec.ExpectedResults &amp;&amp; (!ok || prevHash != currHash) </span><span class="cov8" title="1">{
+
+                        sink := sinks.NewSink(vc.Spec.Sink.Type, r.Log)
+                        sinkState = v1alpha1.SinkEmitFailed
+
+                        var sinkConfig map[string][]byte
+                        if vc.Spec.Sink.SecretName != "" </span><span class="cov8" title="1">{
+                                sinkSecret := &amp;corev1.Secret{}
+                                sinkConfigKey := types.NamespacedName{Namespace: r.Namespace, Name: vc.Spec.Sink.SecretName}
+                                if err := r.Client.Get(ctx, sinkConfigKey, sinkSecret); err != nil </span><span class="cov8" title="1">{
+                                        r.Log.Error(err, "failed to fetch sink configuration secret")
+                                        return ctrl.Result{}, err
+                                }</span>
+                                <span class="cov0" title="0">sinkConfig = sinkSecret.Data</span>
+                        }
+
+                        <span class="cov0" title="0">if err := sink.Configure(*r.SinkClient, *vc, sinkConfig); err != nil </span><span class="cov0" title="0">{
+                                r.Log.Error(err, "failed to configure sink")
+                                return ctrl.Result{}, err
+                        }</span>
+                        <span class="cov0" title="0">if err := sink.Emit(*vr); err != nil </span><span class="cov0" title="0">{
+                                r.Log.Error(err, "failed to emit ValidationResult to sink", "sinkType", vc.Spec.Sink.Type)
+                        }</span>
+
+                        <span class="cov0" title="0">sinkState = v1alpha1.SinkEmitSucceeded</span>
+                }
+        }
+
+        // update ValidationResult annotations
+        <span class="cov8" title="1">if prevHash != currHash </span><span class="cov8" title="1">{
+                if vr.ObjectMeta.Annotations == nil </span><span class="cov8" title="1">{
+                        vr.ObjectMeta.Annotations = make(map[string]string, 0)
+                }</span>
+                <span class="cov8" title="1">vr.ObjectMeta.Annotations[ValidationResultHash] = currHash
+                if err := r.Client.Update(ctx, vr); err != nil </span><span class="cov0" title="0">{
+                        return ctrl.Result{}, err
+                }</span>
+        }
+
+        <span class="cov8" title="1">r.Log.V(0).Info("Validation in progress. Requeuing in 30s.", "name", req.Name, "namespace", req.Namespace)
+        return ctrl.Result{RequeueAfter: time.Second * 30}, nil</span>
+}
+
+// SetupWithManager sets up the controller with the Manager.
+func (r *ValidationResultReconciler) SetupWithManager(mgr ctrl.Manager) error <span class="cov8" title="1">{
+        return ctrl.NewControllerManagedBy(mgr).
+                For(&amp;v1alpha1.ValidationResult{}).
+                Complete(r)
+}</span>
+
+// updateStatus updates the ValidatorResult's status subresource
+func (r *ValidationResultReconciler) updateStatus(ctx context.Context) error <span class="cov8" title="1">{
+        if err := r.Get(ctx, vrKey, vr); err != nil </span><span class="cov0" title="0">{
+                r.Log.V(0).Error(err, "failed to get ValidationResult")
+                return err
+        }</span>
+
+        // all status modifications must happen after r.Client.Update
+        <span class="cov8" title="1">vr.Status.SinkState = sinkState
+
+        if err := r.Status().Update(context.Background(), vr); err != nil </span><span class="cov8" title="1">{
+                r.Log.V(0).Error(err, "failed to update ValidationResult status")
+                return err
+        }</span>
+
+        <span class="cov8" title="1">r.Log.V(0).Info("Updated ValidationResult", "conditions", vr.Status.Conditions, "time", time.Now())
+        return nil</span>
+}
+</pre>
+		
+		<pre class="file" id="file4" style="display: none">/*
+Copyright 2023.
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+*/
+
+package controller
+
+import (
+        "context"
+        "crypto/sha256"
+        "encoding/base64"
+        "fmt"
+        "strings"
+        "time"
+
+        "github.com/go-logr/logr"
+        "golang.org/x/exp/slices"
+        corev1 "k8s.io/api/core/v1"
+        apierrs "k8s.io/apimachinery/pkg/api/errors"
+        metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+        "k8s.io/apimachinery/pkg/runtime"
+        "k8s.io/apimachinery/pkg/types"
+        ctrl "sigs.k8s.io/controller-runtime"
+        "sigs.k8s.io/controller-runtime/pkg/client"
+
+        v1alpha1 "github.com/spectrocloud-labs/validator/api/v1alpha1"
+        "github.com/spectrocloud-labs/validator/pkg/helm"
+)
+
+const (
+        // A finalizer added to a ValidatorConfig to ensure that plugin Helm releases are properly garbage collected
+        CleanupFinalizer = "validator/cleanup"
+
+        // An annotation added to a ValidatorConfig to determine whether or not to update a plugin's Helm release
+        PluginValuesHash = "validator/plugin-values"
+)
+
+// ValidatorConfigReconciler reconciles a ValidatorConfig object
+type ValidatorConfigReconciler struct {
+        client.Client
+        HelmClient        helm.HelmClient
+        HelmSecretsClient helm.SecretsClient
+        Log               logr.Logger
+        Scheme            *runtime.Scheme
+}
+
+//+kubebuilder:rbac:groups=validation.spectrocloud.labs,resources=validatorconfigs,verbs=get;list;watch;create;update;patch;delete
+//+kubebuilder:rbac:groups=validation.spectrocloud.labs,resources=validatorconfigs/status,verbs=get;update;patch
+//+kubebuilder:rbac:groups=validation.spectrocloud.labs,resources=validatorconfigs/finalizers,verbs=update
+
+func (r *ValidatorConfigReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) <span class="cov8" title="1">{
+        r.Log.V(0).Info("Reconciling ValidatorConfig", "name", req.Name, "namespace", req.Namespace)
+
+        vc := &amp;v1alpha1.ValidatorConfig{}
+        if err := r.Get(ctx, req.NamespacedName, vc); err != nil </span><span class="cov8" title="1">{
+                // ignore not-found errors, since they can't be fixed by an immediate requeue
+                if apierrs.IsNotFound(err) </span><span class="cov8" title="1">{
+                        return ctrl.Result{}, nil
+                }</span>
+                <span class="cov0" title="0">r.Log.Error(err, "failed to fetch ValidatorConfig")
+                return ctrl.Result{}, client.IgnoreNotFound(err)</span>
+        }
+
+        // Always update the ValidatorConfig's Status
+        <span class="cov8" title="1">defer func() </span><span class="cov8" title="1">{
+                r.updateStatus(ctx, vc)
+        }</span>()
+
+        // handle ValidatorConfig deletion
+        <span class="cov8" title="1">if vc.DeletionTimestamp != nil </span><span class="cov8" title="1">{
+                // if namespace is deleting, remove finalizer &amp; the rest will follow
+                namespace := &amp;corev1.Namespace{}
+                err := r.Client.Get(ctx, types.NamespacedName{Name: req.Namespace}, namespace)
+                if err != nil </span><span class="cov0" title="0">{
+                        return ctrl.Result{}, nil
+                }</span> else<span class="cov8" title="1"> if namespace.DeletionTimestamp != nil </span><span class="cov0" title="0">{
+                        return ctrl.Result{}, removeFinalizer(ctx, r.Client, vc, CleanupFinalizer)
+                }</span>
+
+                // otherwise, just delete the plugins
+                <span class="cov8" title="1">if err := r.deletePlugins(ctx, vc); err != nil </span><span class="cov0" title="0">{
+                        return ctrl.Result{}, err
+                }</span>
+                <span class="cov8" title="1">return ctrl.Result{}, removeFinalizer(ctx, r.Client, vc, CleanupFinalizer)</span>
+        }
+
+        // ensure cleanup finalizer
+        <span class="cov8" title="1">if err := ensureFinalizer(ctx, r.Client, vc, CleanupFinalizer); err != nil </span><span class="cov0" title="0">{
+                r.Log.Error(err, "Error ensuring finalizer")
+                return ctrl.Result{}, err
+        }</span>
+        <span class="cov8" title="1">r.Log.V(0).Info("Ensured ValidatorConfig finalizer")
+
+        // deploy/redeploy plugins as required
+        if err := r.redeployIfNeeded(ctx, vc); err != nil </span><span class="cov8" title="1">{
+                r.Log.V(0).Error(err, "ValidatorConfig plugin deployment failed", "namespace", vc.Namespace, "name", vc.Name)
+                return ctrl.Result{}, err
+        }</span>
+
+        <span class="cov8" title="1">return ctrl.Result{RequeueAfter: time.Second * 30}, nil</span>
+}
+
+// SetupWithManager sets up the controller with the Manager.
+func (r *ValidatorConfigReconciler) SetupWithManager(mgr ctrl.Manager) error <span class="cov8" title="1">{
+        return ctrl.NewControllerManagedBy(mgr).
+                For(&amp;v1alpha1.ValidatorConfig{}).
+                Complete(r)
+}</span>
+
+// updateStatus updates the ValidatorConfig's status subresource
+func (r *ValidatorConfigReconciler) updateStatus(ctx context.Context, vc *v1alpha1.ValidatorConfig) <span class="cov8" title="1">{
+        if err := r.Status().Update(context.Background(), vc); err != nil </span><span class="cov8" title="1">{
+                r.Log.V(0).Error(err, "failed to update ValidatorConfig status")
+        }</span>
+        <span class="cov8" title="1">r.Log.V(0).Info("Updated ValidatorConfig", "conditions", vc.Status.Conditions, "time", time.Now())</span>
+}
+
+// redeployIfNeeded deploys/redeploys each validator plugin in a ValidatorConfig and deletes plugins that have been removed
+func (r *ValidatorConfigReconciler) redeployIfNeeded(ctx context.Context, vc *v1alpha1.ValidatorConfig) error <span class="cov8" title="1">{
+        specPlugins := make(map[string]bool)
+        conditions := make([]v1alpha1.ValidatorPluginCondition, len(vc.Spec.Plugins))
+
+        for i, p := range vc.Spec.Plugins </span><span class="cov8" title="1">{
+                specPlugins[p.Chart.Name] = true
+
+                // update plugin's values hash
+                valuesUnchanged := r.updatePluginHash(vc, p)
+
+                // skip plugin if already deployed &amp; no change in values
+                condition, ok := isConditionTrue(vc, p.Chart.Name, v1alpha1.HelmChartDeployedCondition)
+                if ok &amp;&amp; valuesUnchanged </span><span class="cov8" title="1">{
+                        r.Log.V(0).Info("Values unchanged. Skipping upgrade for plugin Helm chart", "namespace", vc.Namespace, "name", p.Chart.Name)
+                        conditions[i] = condition
+                        continue</span>
+                }
+
+                <span class="cov8" title="1">r.Log.V(0).Info("Installing/upgrading plugin Helm chart", "namespace", vc.Namespace, "name", p.Chart.Name)
+
+                err := r.HelmClient.Upgrade(p.Chart.Name, vc.Namespace, helm.UpgradeOptions{
+                        Chart:   p.Chart.Name,
+                        Repo:    p.Chart.Repository,
+                        Version: p.Chart.Version,
+                        Values:  p.Values,
+                })
+                if err != nil </span><span class="cov0" title="0">{
+                        // if Helm install/upgrade failed, delete the release so installation is reattempted each iteration
+                        if strings.Contains(err.Error(), "has no deployed releases") </span><span class="cov0" title="0">{
+                                if err := r.HelmClient.Delete(p.Chart.Name, vc.Namespace); err != nil </span><span class="cov0" title="0">{
+                                        r.Log.V(0).Error(err, "failed to delete Helm release")
+                                }</span>
+                        }
+                        <span class="cov0" title="0">return fmt.Errorf("error installing / upgrading ValidatorConfig: %v", err)</span>
+                }
+                <span class="cov8" title="1">conditions[i] = getHelmChartCondition(p.Chart.Name, true)</span>
+        }
+
+        // delete any plugins that have been removed
+        <span class="cov8" title="1">for _, c := range vc.Status.Conditions </span><span class="cov8" title="1">{
+                _, ok := specPlugins[c.PluginName]
+                if !ok &amp;&amp; c.Type == v1alpha1.HelmChartDeployedCondition &amp;&amp; c.Status == corev1.ConditionTrue </span><span class="cov0" title="0">{
+                        r.Log.V(0).Info("Deleting plugin Helm chart", "namespace", vc.Namespace, "name", c.PluginName)
+                        r.deletePlugin(vc, c.PluginName)
+                        delete(vc.Annotations, getPluginHashKey(c.PluginName))
+                }</span>
+        }
+
+        // update ValidatorConfig annotations
+        <span class="cov8" title="1">if err := r.Client.Update(ctx, vc); err != nil </span><span class="cov8" title="1">{
+                return err
+        }</span>
+
+        // all status modifications must happen after r.Client.Update
+        <span class="cov8" title="1">vc.Status.Conditions = conditions
+
+        return nil</span>
+}
+
+// updatePluginHash compares the current plugin's values hash annotation to a hash of its current values,
+// updates the values hash annotation on the ValidatorConfig for the current plugin, and returns a flag
+// indicating whether the values have changed or not since the last reconciliation
+func (r *ValidatorConfigReconciler) updatePluginHash(vc *v1alpha1.ValidatorConfig, p v1alpha1.HelmRelease) bool <span class="cov8" title="1">{
+        valuesUnchanged := false
+        pluginValuesHashLatest := sha256.Sum256([]byte(p.Values))
+        pluginValuesHashLatestB64 := base64.StdEncoding.EncodeToString(pluginValuesHashLatest[:])
+        key := getPluginHashKey(p.Chart.Name)
+
+        if vc.Annotations == nil </span><span class="cov0" title="0">{
+                vc.Annotations = make(map[string]string)
+        }</span>
+        <span class="cov8" title="1">pluginValuesHash, ok := vc.Annotations[key]
+        if ok </span><span class="cov8" title="1">{
+                valuesUnchanged = pluginValuesHash == pluginValuesHashLatestB64
+        }</span>
+        <span class="cov8" title="1">vc.Annotations[key] = pluginValuesHashLatestB64
+
+        return valuesUnchanged</span>
+}
+
+// getPluginHashKey generates an annotation key used to retrieve a plugin's values hash
+func getPluginHashKey(pluginName string) string <span class="cov8" title="1">{
+        return fmt.Sprintf("%s-%s", PluginValuesHash, pluginName)
+}</span>
+
+// deletePlugins deletes each validator plugin's Helm release
+func (r *ValidatorConfigReconciler) deletePlugins(ctx context.Context, vc *v1alpha1.ValidatorConfig) error <span class="cov8" title="1">{
+        for _, p := range vc.Spec.Plugins </span><span class="cov8" title="1">{
+                release, err := r.HelmSecretsClient.Get(ctx, p.Chart.Name, vc.Namespace)
+                if err != nil </span><span class="cov0" title="0">{
+                        if !apierrs.IsNotFound(err) </span><span class="cov0" title="0">{
+                                return err
+                        }</span>
+                        <span class="cov0" title="0">return nil</span>
+                }
+                <span class="cov8" title="1">if release.Secret.Labels == nil || release.Secret.Labels["owner"] != "helm" </span><span class="cov0" title="0">{
+                        return nil
+                }</span>
+                <span class="cov8" title="1">r.deletePlugin(vc, p.Chart.Name)</span>
+        }
+        <span class="cov8" title="1">return nil</span>
+}
+
+// deletePlugin deletes the Helm release associated with a ValidatorConfig plugin
+func (r *ValidatorConfigReconciler) deletePlugin(vc *v1alpha1.ValidatorConfig, name string) <span class="cov8" title="1">{
+        if err := r.HelmClient.Delete(name, vc.Namespace); err != nil </span><span class="cov0" title="0">{
+                r.Log.V(0).Error(err, "failed to delete validator plugin", "namespace", vc.Namespace, "name", name)
+        }</span>
+        <span class="cov8" title="1">r.Log.V(0).Info("Deleted Helm release for validator plugin", "namespace", vc.Namespace, "name", name)</span>
+}
+
+// ensureFinalizer ensures that an object's finalizers include a certain finalizer
+func ensureFinalizer(ctx context.Context, client client.Client, obj client.Object, finalizer string) error <span class="cov8" title="1">{
+        currentFinalizers := obj.GetFinalizers()
+        if !slices.Contains(currentFinalizers, finalizer) </span><span class="cov8" title="1">{
+                newFinalizers := []string{}
+                newFinalizers = append(newFinalizers, currentFinalizers...)
+                newFinalizers = append(newFinalizers, finalizer)
+                obj.SetFinalizers(newFinalizers)
+                return client.Update(ctx, obj)
+        }</span>
+        <span class="cov8" title="1">return nil</span>
+}
+
+// removeFinalizer removes a finalizer from an object's finalizer's (if found)
+func removeFinalizer(ctx context.Context, client client.Client, obj client.Object, finalizer string) error <span class="cov8" title="1">{
+        finalizers := obj.GetFinalizers()
+        if len(finalizers) &gt; 0 </span><span class="cov8" title="1">{
+                newFinalizers := []string{}
+                for _, f := range finalizers </span><span class="cov8" title="1">{
+                        if f == finalizer </span><span class="cov8" title="1">{
+                                continue</span>
+                        }
+                        <span class="cov0" title="0">newFinalizers = append(newFinalizers, f)</span>
+                }
+                <span class="cov8" title="1">if len(newFinalizers) != len(finalizers) </span><span class="cov8" title="1">{
+                        obj.SetFinalizers(newFinalizers)
+                        if err := client.Update(ctx, obj); err != nil </span><span class="cov0" title="0">{
+                                return err
+                        }</span>
+                }
+        }
+        <span class="cov8" title="1">return nil</span>
+}
+
+// conditionIndex retrieves the index of a ValidatorPluginCondition from a ValidatorConfig's status
+func conditionIndex(vc *v1alpha1.ValidatorConfig, chartName string, conditionType v1alpha1.ConditionType) int <span class="cov8" title="1">{
+        for i, c := range vc.Status.Conditions </span><span class="cov8" title="1">{
+                if c.Type == conditionType &amp;&amp; c.PluginName == chartName </span><span class="cov8" title="1">{
+                        return i
+                }</span>
+        }
+        <span class="cov8" title="1">return -1</span>
+}
+
+// isConditionTrue checks whether a ValidatorPluginCondition is true
+func isConditionTrue(vc *v1alpha1.ValidatorConfig, chartName string, conditionType v1alpha1.ConditionType) (v1alpha1.ValidatorPluginCondition, bool) <span class="cov8" title="1">{
+        idx := conditionIndex(vc, chartName, conditionType)
+        if idx == -1 </span><span class="cov8" title="1">{
+                return v1alpha1.ValidatorPluginCondition{}, false
+        }</span>
+        <span class="cov8" title="1">return vc.Status.Conditions[idx], vc.Status.Conditions[idx].Status == corev1.ConditionTrue</span>
+}
+
+// getHelmChartCondition builds a ValidatorPluginCondition for a plugin
+func getHelmChartCondition(chartName string, installed bool) v1alpha1.ValidatorPluginCondition <span class="cov8" title="1">{
+        condition := v1alpha1.ValidatorPluginCondition{
+                Type:               v1alpha1.HelmChartDeployedCondition,
+                PluginName:         chartName,
+                Status:             corev1.ConditionTrue,
+                Message:            fmt.Sprintf("Plugin %s is installed", chartName),
+                LastTransitionTime: metav1.Time{Time: time.Now()},
+        }
+        if !installed </span><span class="cov0" title="0">{
+                condition.Status = corev1.ConditionFalse
+                condition.Message = fmt.Sprintf("Plugin %s was uninstalled", chartName)
+        }</span>
+        <span class="cov8" title="1">return condition</span>
+}
+</pre>
+		
+		<pre class="file" id="file5" style="display: none">package kube
+
+import (
+        "k8s.io/client-go/rest"
+        "k8s.io/client-go/tools/clientcmd"
+        clientcmdapi "k8s.io/client-go/tools/clientcmd/api"
+)
+
+func ConvertRestConfigToRawConfig(config *rest.Config) (*clientcmdapi.Config, error) <span class="cov8" title="1">{
+        raw, err := convertRestConfigToClientConfig(config).RawConfig()
+        return &amp;raw, err
+}</span>
+
+func convertRestConfigToClientConfig(config *rest.Config) clientcmd.ClientConfig <span class="cov8" title="1">{
+        contextName := "local"
+        kubeConfig := clientcmdapi.NewConfig()
+        kubeConfig.Contexts = map[string]*clientcmdapi.Context{
+                contextName: {
+                        Cluster:  contextName,
+                        AuthInfo: contextName,
+                },
+        }
+        kubeConfig.Clusters = map[string]*clientcmdapi.Cluster{
+                contextName: {
+                        Server:                   config.Host,
+                        InsecureSkipTLSVerify:    config.Insecure,
+                        CertificateAuthorityData: config.CAData,
+                        CertificateAuthority:     config.CAFile,
+                },
+        }
+        kubeConfig.AuthInfos = map[string]*clientcmdapi.AuthInfo{
+                contextName: {
+                        Token:                 config.BearerToken,
+                        TokenFile:             config.BearerTokenFile,
+                        Impersonate:           config.Impersonate.UserName,
+                        ImpersonateGroups:     config.Impersonate.Groups,
+                        ImpersonateUserExtra:  config.Impersonate.Extra,
+                        ClientCertificate:     config.CertFile,
+                        ClientCertificateData: config.CertData,
+                        ClientKey:             config.KeyFile,
+                        ClientKeyData:         config.KeyData,
+                        Username:              config.Username,
+                        Password:              config.Password,
+                        AuthProvider:          config.AuthProvider,
+                        Exec:                  config.ExecProvider,
+                },
+        }
+        kubeConfig.CurrentContext = contextName
+        return clientcmd.NewDefaultClientConfig(*kubeConfig, &amp;clientcmd.ConfigOverrides{})
+}</span>
+</pre>
+		
+		<pre class="file" id="file6" style="display: none">package sinks
+
+import (
+        "net/http"
+        "time"
+
+        "github.com/go-logr/logr"
+
+        "github.com/spectrocloud-labs/validator/api/v1alpha1"
+)
+
+type Sink interface {
+        Configure(c Client, vc v1alpha1.ValidatorConfig, config map[string][]byte) error
+        Emit(result v1alpha1.ValidationResult) error
+}
+
+func NewSink(sinkType string, log logr.Logger) Sink <span class="cov8" title="1">{
+        switch sinkType </span>{
+        case "slack":<span class="cov8" title="1">
+                return &amp;SlackSink{log: log}</span>
+        default:<span class="cov0" title="0">
+                return &amp;SlackSink{log: log}</span>
+        }
+}
+
+type Client struct {
+        hclient *http.Client
+}
+
+func NewClient(timeout time.Duration) *Client <span class="cov8" title="1">{
+        client := &amp;http.Client{
+                Timeout: timeout,
+        }
+        return &amp;Client{
+                hclient: client,
+        }
+}</span>
+</pre>
+		
+		<pre class="file" id="file7" style="display: none">package sinks
+
+import (
+        "encoding/json"
+        "errors"
+        "fmt"
+        "strings"
+
+        "github.com/go-logr/logr"
+        "github.com/slack-go/slack"
+
+        "github.com/spectrocloud-labs/validator/api/v1alpha1"
+)
+
+type SlackSink struct {
+        apiToken  string
+        channelId string
+        client    Client
+        log       logr.Logger
+}
+
+func (s *SlackSink) Configure(c Client, vc v1alpha1.ValidatorConfig, config map[string][]byte) error <span class="cov0" title="0">{
+        apiToken, ok := config["apiToken"]
+        if !ok </span><span class="cov0" title="0">{
+                return errors.New("invalid Slack configuration: apiToken required")
+        }</span>
+        <span class="cov0" title="0">channelId, ok := config["channelId"]
+        if !ok </span><span class="cov0" title="0">{
+                return errors.New("invalid Slack configuration: channelId required")
+        }</span>
+        <span class="cov0" title="0">s.apiToken = string(apiToken)
+        s.channelId = string(channelId)
+        s.client = c
+        return nil</span>
+}
+
+func (s *SlackSink) Emit(r v1alpha1.ValidationResult) error <span class="cov0" title="0">{
+        api := slack.New(
+                s.apiToken,
+                slack.OptionHTTPClient(s.client.hclient),
+        )
+        _, err := api.AuthTest()
+        if err != nil </span><span class="cov0" title="0">{
+                s.log.Error(err, "failed to authenticate with Slack")
+                return err
+        }</span>
+
+        <span class="cov0" title="0">_, timestamp, err := api.PostMessage(
+                s.channelId,
+                slack.MsgOptionBlocks(s.buildSlackBlocks(r)...),
+                slack.MsgOptionUsername("Validator Bot"),
+                slack.MsgOptionAsUser(true),
+        )
+        if err != nil </span><span class="cov0" title="0">{
+                s.log.Error(err, "failed to post message", "channelId", s.channelId, "timestamp", timestamp)
+                return err
+        }</span>
+        <span class="cov0" title="0">s.log.V(0).Info("Successfully posted message to channel", "channelId", s.channelId, "timestamp", timestamp)
+
+        return nil</span>
+}
+
+func (s *SlackSink) buildSlackBlocks(r v1alpha1.ValidationResult) []slack.Block <span class="cov0" title="0">{
+
+        // Overall State
+        state := fmt.Sprintf("*State:* %s :white_check_mark:", r.Status.State)
+        if r.Status.State != v1alpha1.ValidationSucceeded </span><span class="cov0" title="0">{
+                state = fmt.Sprintf("*State:* %s :red_circle:", r.Status.State)
+        }</span>
+        <span class="cov0" title="0">blocks := []slack.Block{
+                slack.NewHeaderBlock(&amp;slack.TextBlockObject{
+                        Type: slack.PlainTextType,
+                        Text: fmt.Sprintf("%s Validator: %s", r.Spec.Plugin, r.Name),
+                }),
+                slack.NewSectionBlock(newTextBlockObject(state), nil, nil),
+                slack.NewDividerBlock(),
+        }
+
+        for i, c := range r.Status.Conditions </span><span class="cov0" title="0">{
+
+                // Basics
+                blocks = append(blocks, []slack.Block{
+                        slack.NewSectionBlock(newTextBlockObject(fmt.Sprintf("*ValidationResult* %d", i+1)), nil, nil),
+                        slack.NewSectionBlock(newTextBlockObject(":information_source: Metadata"), nil, nil),
+                        slack.NewSectionBlock(newTextBlockObject(fmt.Sprintf("*Name:* %s", r.Name)), nil, nil),
+                        slack.NewSectionBlock(newTextBlockObject(fmt.Sprintf("*Validation Type:* %s", c.ValidationType)), nil, nil),
+                        slack.NewSectionBlock(newTextBlockObject(fmt.Sprintf("*Validation Rule:* %s", c.ValidationRule)), nil, nil),
+                        slack.NewSectionBlock(newTextBlockObject(fmt.Sprintf("*Message:* %s", c.Message)), nil, nil),
+                }...)
+
+                // Details
+                if len(c.Details) &gt; 0 </span><span class="cov0" title="0">{
+                        detailsText := newTextBlockObject(":mag_right: Details")
+                        detailsSection := slack.NewSectionBlock(detailsText, nil, nil)
+                        blocks = append(blocks, detailsSection)
+
+                        for _, d := range c.Details </span><span class="cov0" title="0">{
+                                detail := newTextBlockObject(fmt.Sprintf("- %s", d))
+                                detailSection := slack.NewSectionBlock(detail, nil, nil)
+                                blocks = append(blocks, detailSection)
+                        }</span>
+                }
+
+                // Failures
+                <span class="cov0" title="0">if len(c.Failures) &gt; 0 </span><span class="cov0" title="0">{
+                        failuresText := newTextBlockObject(":x: Failures")
+                        failuresSection := slack.NewSectionBlock(failuresText, nil, nil)
+                        blocks = append(blocks, failuresSection)
+
+                        for i, f := range c.Failures </span><span class="cov0" title="0">{
+                                failure := newTextBlockObject(fmt.Sprintf("%d. %s", i+1, f))
+                                failureSection := slack.NewSectionBlock(failure, nil, nil)
+                                blocks = append(blocks, failureSection)
+                        }</span>
+                }
+
+                <span class="cov0" title="0">blocks = append(blocks, slack.NewDividerBlock())</span>
+        }
+
+        <span class="cov0" title="0">payload, _ := json.Marshal(blocks)
+        s.log.V(1).Info("Slack message", "payload", payload)
+
+        return blocks</span>
+}
+
+func newTextBlockObject(s string) *slack.TextBlockObject <span class="cov0" title="0">{
+        // https://api.slack.com/reference/surfaces/formatting#escaping
+        s = strings.ReplaceAll(s, "&amp;", "&amp;amp;")
+        s = strings.ReplaceAll(s, "&lt;", "&amp;lt;")
+        s = strings.ReplaceAll(s, "&gt;", "&amp;gt;")
+        return slack.NewTextBlockObject(slack.MarkdownType, s, false, true)
+}</span>
+</pre>
+		
+		<pre class="file" id="file8" style="display: none">package helm
+
+import (
+        "fmt"
+        "io"
+        "os"
+        "os/exec"
+        "strings"
+        "time"
+
+        "github.com/pkg/errors"
+        "k8s.io/client-go/tools/clientcmd"
+        clientcmdapi "k8s.io/client-go/tools/clientcmd/api"
+        klog "k8s.io/klog/v2"
+)
+
+var CommandPath = "./helm"
+
+// HelmClient defines the interface how to interact with Helm
+type HelmClient interface {
+        Upgrade(name, namespace string, options UpgradeOptions) error
+        Delete(name, namespace string) error
+}
+
+type helmClient struct {
+        config   *clientcmdapi.Config
+        helmPath string
+
+        stderr io.Writer
+        stdout io.Writer
+}
+
+// NewHelmClient creates a new Helm client from the given config
+func NewHelmClient(config *clientcmdapi.Config) *helmClient <span class="cov8" title="1">{
+        return &amp;helmClient{
+                config:   config,
+                helmPath: CommandPath,
+        }
+}</span>
+
+func (c *helmClient) Delete(name, namespace string) error <span class="cov8" title="1">{
+        kubeConfig, err := writeKubeConfig(c.config)
+        if err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+        <span class="cov8" title="1">defer os.Remove(kubeConfig)
+
+        args := []string{"delete", name, "--namespace", namespace, "--kubeconfig", kubeConfig}
+        return c.exec(args)</span>
+}
+
+func (c *helmClient) Upgrade(name, namespace string, options UpgradeOptions) error <span class="cov8" title="1">{
+        options.ExtraArgs = append(options.ExtraArgs, "--install")
+        return c.run(name, namespace, options, "upgrade", options.ExtraArgs)
+}</span>
+
+func (c *helmClient) exec(args []string) error <span class="cov8" title="1">{
+        if len(args) == 0 </span><span class="cov0" title="0">{
+                return nil
+        }</span>
+
+        <span class="cov8" title="1">fmt.Println("helm " + strings.Join(args, " "))
+        cmd := exec.Command(c.helmPath, args...)
+        if c.stdout != nil </span><span class="cov0" title="0">{
+                cmd.Stdout = c.stdout
+                cmd.Stderr = c.stderr
+                return cmd.Run()
+        }</span>
+
+        <span class="cov8" title="1">output, err := cmd.CombinedOutput()
+        if err != nil </span><span class="cov0" title="0">{
+                if strings.Contains(string(output), "release: not found") </span><span class="cov0" title="0">{
+                        return nil
+                }</span>
+                <span class="cov0" title="0">klog.Errorf("Error executing command: helm %s", strings.Join(args, " "))
+                klog.Errorf("Output: %s, Error: %v", string(output), err)
+                return fmt.Errorf("error executing helm %s: %s", args[0], string(output))</span>
+        }
+
+        <span class="cov8" title="1">return nil</span>
+}
+
+func (c *helmClient) run(name, namespace string, options UpgradeOptions, command string, extraArgs []string) error <span class="cov8" title="1">{
+        kubeConfig, err := writeKubeConfig(c.config)
+        if err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+        <span class="cov8" title="1">defer os.Remove(kubeConfig)
+
+        args := []string{command, name}
+        if options.Path != "" </span><span class="cov0" title="0">{
+                args = append(args, options.Path)
+        }</span> else<span class="cov8" title="1"> if options.Chart != "" </span><span class="cov8" title="1">{
+                args = append(args, options.Chart)
+
+                if options.Repo == "" </span><span class="cov0" title="0">{
+                        return fmt.Errorf("chart repo cannot be null")
+                }</span>
+
+                <span class="cov8" title="1">args = append(args, "--repo", options.Repo)
+                if options.Version != "" </span><span class="cov8" title="1">{
+                        args = append(args, "--version", options.Version)
+                }</span>
+                <span class="cov8" title="1">if options.Username != "" </span><span class="cov0" title="0">{
+                        args = append(args, "--username", options.Username)
+                }</span>
+                <span class="cov8" title="1">if options.Password != "" </span><span class="cov0" title="0">{
+                        args = append(args, "--password", options.Password)
+                }</span>
+        }
+
+        <span class="cov8" title="1">args = append(args, "--kubeconfig", kubeConfig, "--namespace", namespace)
+        args = append(args, extraArgs...)
+        if options.CreateNamespace </span><span class="cov0" title="0">{
+                args = append(args, "--create-namespace")
+        }</span>
+
+        // Values
+        <span class="cov8" title="1">if options.Values != "" </span><span class="cov8" title="1">{
+                // Create temp file
+                tempFile, err := os.CreateTemp("", "")
+                if err != nil </span><span class="cov0" title="0">{
+                        return errors.Wrap(err, "create temp file")
+                }</span>
+
+                // Write to temp file
+                <span class="cov8" title="1">_, err = tempFile.Write([]byte(options.Values))
+                if err != nil </span><span class="cov0" title="0">{
+                        os.Remove(tempFile.Name())
+                        return errors.Wrap(err, "write temp file")
+                }</span>
+
+                // Close temp file
+                <span class="cov8" title="1">tempFile.Close()
+                defer os.Remove(tempFile.Name())
+
+                // Wait quickly so helm will find the file
+                time.Sleep(time.Millisecond)
+
+                args = append(args, "--values", tempFile.Name())</span>
+        }
+
+        // Set values
+        <span class="cov8" title="1">if options.SetValues != nil &amp;&amp; len(options.SetValues) &gt; 0 </span><span class="cov0" title="0">{
+                args = append(args, "--set")
+
+                setString := ""
+                for key, value := range options.SetValues </span><span class="cov0" title="0">{
+                        if setString != "" </span><span class="cov0" title="0">{
+                                setString += ","
+                        }</span>
+
+                        <span class="cov0" title="0">setString += key + "=" + value</span>
+                }
+
+                <span class="cov0" title="0">args = append(args, setString)</span>
+        }
+
+        // Set string values
+        <span class="cov8" title="1">if options.SetStringValues != nil &amp;&amp; len(options.SetStringValues) &gt; 0 </span><span class="cov0" title="0">{
+                args = append(args, "--set-string")
+
+                setString := ""
+                for key, value := range options.SetStringValues </span><span class="cov0" title="0">{
+                        if setString != "" </span><span class="cov0" title="0">{
+                                setString += ","
+                        }</span>
+                        <span class="cov0" title="0">setString += key + "=" + value</span>
+                }
+                <span class="cov0" title="0">args = append(args, setString)</span>
+        }
+
+        <span class="cov8" title="1">if options.Force </span><span class="cov0" title="0">{
+                args = append(args, "--force")
+        }</span>
+        <span class="cov8" title="1">if options.Atomic </span><span class="cov0" title="0">{
+                args = append(args, "--atomic")
+        }</span>
+        <span class="cov8" title="1">if options.InsecureSkipTlsVerify </span><span class="cov0" title="0">{
+                args = append(args, "--insecure-skip-tls-verify")
+        }</span>
+
+        <span class="cov8" title="1">return c.exec(args)</span>
+}
+
+// writeKubeConfig writes the kubeconfig to a file and returns the filename
+func writeKubeConfig(configRaw *clientcmdapi.Config) (string, error) <span class="cov8" title="1">{
+        data, err := clientcmd.Write(*configRaw)
+        if err != nil </span><span class="cov0" title="0">{
+                return "", err
+        }</span>
+
+        // Create temp file
+        <span class="cov8" title="1">tempFile, err := os.CreateTemp("", "")
+        if err != nil </span><span class="cov0" title="0">{
+                return "", errors.Wrap(err, "create temp file")
+        }</span>
+
+        // Write to temp file
+        <span class="cov8" title="1">_, err = tempFile.Write(data)
+        if err != nil </span><span class="cov0" title="0">{
+                os.Remove(tempFile.Name())
+                return "", errors.Wrap(err, "write temp file")
+        }</span>
+
+        // Close temp file
+        <span class="cov8" title="1">tempFile.Close()
+
+        // Okay sometimes the file is written so quickly that helm somehow
+        // cannot read it immediately which causes errors
+        // so we wait here till the file is ready
+        now := time.Now()
+        for time.Since(now) &lt; time.Minute </span><span class="cov8" title="1">{
+                _, err = os.Stat(tempFile.Name())
+                if err != nil </span><span class="cov0" title="0">{
+                        if os.IsNotExist(err) </span><span class="cov0" title="0">{
+                                time.Sleep(time.Millisecond * 50)
+                                continue</span>
+                        }
+
+                        <span class="cov0" title="0">os.Remove(tempFile.Name())
+                        return "", err</span>
+                }
+                <span class="cov8" title="1">break</span>
+        }
+
+        <span class="cov8" title="1">return tempFile.Name(), nil</span>
+}
+</pre>
+		
+		<pre class="file" id="file9" style="display: none">/*
+Copyright The Helm Authors.
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+        http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+*/
+package helm
+
+import (
+        "bytes"
+        "compress/gzip"
+        "context"
+        "encoding/base64"
+        "encoding/json"
+        "fmt"
+        "io"
+
+        corev1 "k8s.io/api/core/v1"
+        kerrors "k8s.io/apimachinery/pkg/api/errors"
+        klabels "k8s.io/apimachinery/pkg/labels"
+        "k8s.io/apimachinery/pkg/selection"
+        klog "k8s.io/klog/v2"
+        "sigs.k8s.io/controller-runtime/pkg/client"
+)
+
+var magicGzip = []byte{0x1f, 0x8b, 0x08}
+
+// SecretsClient is a subset of the kubernetes SecretsInterface, geared towards handling Helm secrets.
+type SecretsClient interface {
+        List(context.Context, klabels.Selector, string) ([]*Release, error)
+        Get(context.Context, string, string) (*Release, error)
+}
+
+// secretsClient implements the SecretsClient interface.
+type secretsClient struct {
+        kubeClient client.Client
+}
+
+// NewSecretsClient initializes a new secretsClient
+func NewSecretsClient(client client.Client) *secretsClient <span class="cov8" title="1">{
+        return &amp;secretsClient{
+                kubeClient: client,
+        }
+}</span>
+
+// List fetches all Helm releases in a namespace, filtered by a label selector
+func (s *secretsClient) List(ctx context.Context, labels klabels.Selector, namespace string) ([]*Release, error) <span class="cov8" title="1">{
+        // ensure the label selector includes the 'owner: helm' label
+        req, err := klabels.NewRequirement("owner", selection.Equals, []string{"helm"})
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov8" title="1">if labels == nil </span><span class="cov0" title="0">{
+                labels = klabels.Everything()
+        }</span>
+        <span class="cov8" title="1">labels = labels.Add(*req)
+
+        // list the Helm secrets
+        list := &amp;corev1.SecretList{}
+        if err := s.kubeClient.List(ctx, list, &amp;client.ListOptions{
+                LabelSelector: labels,
+                Namespace:     namespace,
+        }); err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+
+        // iterate over the Helm secrets and decode each release
+        <span class="cov8" title="1">var releases []*Release
+        for _, item := range list.Items </span><span class="cov8" title="1">{
+                cpy := item
+                rls, err := decodeRelease(&amp;cpy, string(item.Data["release"]))
+                if err != nil </span><span class="cov0" title="0">{
+                        klog.Errorf("failed to decode release: %v", err)
+                        continue</span>
+                } else<span class="cov8" title="1"> if rls.Chart == nil || rls.Chart.Metadata == nil || rls.Info == nil </span><span class="cov0" title="0">{
+                        klog.Warningf("skipping release with empty metadata: %s", rls.Name)
+                        continue</span>
+                }
+                <span class="cov8" title="1">releases = append(releases, rls)</span>
+        }
+        <span class="cov8" title="1">return releases, nil</span>
+}
+
+// Get fetches the latest Helm release by name and namespace
+func (s *secretsClient) Get(ctx context.Context, name string, namespace string) (*Release, error) <span class="cov8" title="1">{
+        ls := klabels.Set{}
+        ls["name"] = name
+        releaseList, err := s.List(ctx, ls.AsSelector(), namespace)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span> else<span class="cov8" title="1"> if len(releaseList) == 0 </span><span class="cov0" title="0">{
+                return nil, kerrors.NewNotFound(corev1.Resource("Secret"), name)
+        }</span>
+
+        <span class="cov8" title="1">var latest *Release
+        for _, rls := range releaseList </span><span class="cov8" title="1">{
+                if latest == nil || latest.Version &lt; rls.Version </span><span class="cov8" title="1">{
+                        latest = rls
+                }</span>
+        }
+        <span class="cov8" title="1">return latest, nil</span>
+}
+
+// decodeRelease decodes secret data into a Helm release
+func decodeRelease(secret *corev1.Secret, data string) (*Release, error) <span class="cov8" title="1">{
+        b, err := base64.StdEncoding.DecodeString(data)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span> else<span class="cov8" title="1"> if len(b) &lt; 3 </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("unexpected secret content: %s", data)
+        }</span>
+
+        // For backwards compatibility with releases that were stored before compression
+        // was introduced we skip decompression if the gzip magic header is not found
+        <span class="cov8" title="1">if bytes.Equal(b[0:3], magicGzip) </span><span class="cov8" title="1">{
+                r, err := gzip.NewReader(bytes.NewReader(b))
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+                <span class="cov8" title="1">b2, err := io.ReadAll(r)
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+                <span class="cov8" title="1">b = b2</span>
+        }
+
+        <span class="cov8" title="1">var rls Release
+        if err := json.Unmarshal(b, &amp;rls); err != nil </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("error decoding Helm release %s: %v", string(b), err)
+        }</span>
+
+        <span class="cov8" title="1">rls.Secret = secret
+        return &amp;rls, nil</span>
+}
+</pre>
+		
+		<pre class="file" id="file10" style="display: none">package helm
+
+import (
+        "bytes"
+        "time"
+)
+
+// emptyString contains an empty JSON string value to be used as output
+var emptyString = `""`
+
+// Time is a convenience wrapper around stdlib time, but with different
+// marshalling and unmarshaling for zero values
+type Time struct {
+        time.Time
+}
+
+// Now returns the current time. It is a convenience wrapper around time.Now()
+func Now() Time <span class="cov0" title="0">{
+        return Time{time.Now()}
+}</span>
+
+func (t Time) MarshalJSON() ([]byte, error) <span class="cov0" title="0">{
+        if t.Time.IsZero() </span><span class="cov0" title="0">{
+                return []byte(emptyString), nil
+        }</span>
+        <span class="cov0" title="0">return t.Time.MarshalJSON()</span>
+}
+
+func (t *Time) UnmarshalJSON(b []byte) error <span class="cov8" title="1">{
+        if bytes.Equal(b, []byte("null")) </span><span class="cov0" title="0">{
+                return nil
+        }</span>
+        // If it is empty, we don't have to set anything since time.Time is not a
+        // pointer and will be set to the zero value
+        <span class="cov8" title="1">if bytes.Equal([]byte(emptyString), b) </span><span class="cov8" title="1">{
+                return nil
+        }</span>
+        <span class="cov8" title="1">return t.Time.UnmarshalJSON(b)</span>
+}
+
+func Parse(layout, value string) (Time, error) <span class="cov0" title="0">{
+        t, err := time.Parse(layout, value)
+        return Time{Time: t}, err
+}</span>
+
+func ParseInLocation(layout, value string, loc *time.Location) (Time, error) <span class="cov0" title="0">{
+        t, err := time.ParseInLocation(layout, value, loc)
+        return Time{Time: t}, err
+}</span>
+
+func Date(year int, month time.Month, day, hour, min, sec, nsec int, loc *time.Location) Time <span class="cov0" title="0">{
+        return Time{Time: time.Date(year, month, day, hour, min, sec, nsec, loc)}
+}</span>
+
+func Unix(sec int64, nsec int64) Time <span class="cov0" title="0">{ return Time{Time: time.Unix(sec, nsec)} }</span>
+
+func (t Time) Add(d time.Duration) Time <span class="cov0" title="0">{ return Time{Time: t.Time.Add(d)} }</span>
+func (t Time) AddDate(years int, months int, days int) Time <span class="cov0" title="0">{
+        return Time{Time: t.Time.AddDate(years, months, days)}
+}</span>
+func (t Time) After(u Time) bool             <span class="cov0" title="0">{ return t.Time.After(u.Time) }</span>
+func (t Time) Before(u Time) bool            <span class="cov0" title="0">{ return t.Time.Before(u.Time) }</span>
+func (t Time) Equal(u Time) bool             <span class="cov0" title="0">{ return t.Time.Equal(u.Time) }</span>
+func (t Time) In(loc *time.Location) Time    <span class="cov0" title="0">{ return Time{Time: t.Time.In(loc)} }</span>
+func (t Time) Local() Time                   <span class="cov0" title="0">{ return Time{Time: t.Time.Local()} }</span>
+func (t Time) Round(d time.Duration) Time    <span class="cov0" title="0">{ return Time{Time: t.Time.Round(d)} }</span>
+func (t Time) Sub(u Time) time.Duration      <span class="cov0" title="0">{ return t.Time.Sub(u.Time) }</span>
+func (t Time) Truncate(d time.Duration) Time <span class="cov0" title="0">{ return Time{Time: t.Time.Truncate(d)} }</span>
+func (t Time) UTC() Time                     <span class="cov0" title="0">{ return Time{Time: t.Time.UTC()} }</span>
+</pre>
+		
+		<pre class="file" id="file11" style="display: none">package ptr
+
+func Ptr[T any](x T) *T <span class="cov8" title="1">{
+        return &amp;x
+}</span>
+</pre>
+		
+		<pre class="file" id="file12" style="display: none">package validationresult
+
+import (
+        "context"
+        "strings"
+
+        "github.com/go-logr/logr"
+        corev1 "k8s.io/api/core/v1"
+        metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+        ktypes "k8s.io/apimachinery/pkg/types"
+        "sigs.k8s.io/controller-runtime/pkg/client"
+
+        "github.com/spectrocloud-labs/validator/api/v1alpha1"
+        "github.com/spectrocloud-labs/validator/pkg/constants"
+        "github.com/spectrocloud-labs/validator/pkg/types"
+        "github.com/spectrocloud-labs/validator/pkg/util/ptr"
+)
+
+const validationErrorMsg = "Validation failed with an unexpected error"
+
+// HandleExistingValidationResult processes a preexisting validation result for the active validator
+func HandleExistingValidationResult(nn ktypes.NamespacedName, vr *v1alpha1.ValidationResult, l logr.Logger) <span class="cov0" title="0">{
+        switch vr.Status.State </span>{
+
+        case v1alpha1.ValidationInProgress:<span class="cov0" title="0">
+                // validations are only left in progress if an unexpected error occurred
+                l.V(0).Info("Previous validation failed with unexpected error", "name", nn.Name, "namespace", nn.Namespace)</span>
+
+        case v1alpha1.ValidationFailed:<span class="cov0" title="0">
+                // log validation failure, but continue and retry
+                cs := getInvalidConditions(vr.Status.Conditions)
+                if len(cs) &gt; 0 </span><span class="cov0" title="0">{
+                        for _, c := range cs </span><span class="cov0" title="0">{
+                                l.V(0).Info(
+                                        "Validation failed. Retrying.", "name", nn.Name, "namespace", nn.Namespace,
+                                        "validation", c.ValidationRule, "error", c.Message, "details", c.Details, "failures", c.Failures,
+                                )
+                        }</span>
+                }
+
+        case v1alpha1.ValidationSucceeded:<span class="cov0" title="0">
+                // log validation success, continue to re-validate
+                l.V(0).Info("Previous validation succeeded. Re-validating.", "name", nn.Name, "namespace", nn.Namespace)</span>
+        }
+}
+
+// HandleNewValidationResult creates a new validation result for the active validator
+func HandleNewValidationResult(c client.Client, plugin string, expectedResults int, nn ktypes.NamespacedName, l logr.Logger) error <span class="cov0" title="0">{
+
+        // Create the ValidationResult
+        vr := &amp;v1alpha1.ValidationResult{
+                ObjectMeta: metav1.ObjectMeta{
+                        Name:      nn.Name,
+                        Namespace: nn.Namespace,
+                },
+                Spec: v1alpha1.ValidationResultSpec{
+                        Plugin:          plugin,
+                        ExpectedResults: expectedResults,
+                },
+        }
+        if err := c.Create(context.Background(), vr, &amp;client.CreateOptions{}); err != nil </span><span class="cov0" title="0">{
+                l.V(0).Error(err, "failed to create ValidationResult", "name", nn.Name, "namespace", nn.Namespace)
+                return err
+        }</span>
+
+        // Update the ValidationResult's status
+        <span class="cov0" title="0">vr.Status = v1alpha1.ValidationResultStatus{
+                State: v1alpha1.ValidationInProgress,
+        }
+        if err := c.Status().Update(context.Background(), vr); err != nil </span><span class="cov0" title="0">{
+                l.V(0).Error(err, "failed to update ValidationResult status", "name", nn.Name, "namespace", nn.Namespace)
+                return err
+        }</span>
+
+        <span class="cov0" title="0">return nil</span>
+}
+
+// SafeUpdateValidationResult updates the overall validation result, ensuring
+// that the overall validation status remains failed if a single rule fails
+func SafeUpdateValidationResult(c client.Client, nn ktypes.NamespacedName, res *types.ValidationResult, resErr error, l logr.Logger) <span class="cov0" title="0">{
+
+        vr := &amp;v1alpha1.ValidationResult{}
+        if err := c.Get(context.Background(), nn, vr); err != nil </span><span class="cov0" title="0">{
+                l.V(0).Error(err, "failed to get ValidationResult", "name", nn.Name, "namespace", nn.Namespace)
+                return
+        }</span>
+
+        <span class="cov0" title="0">updateValidationResult(vr, res, resErr)
+
+        if err := c.Status().Update(context.Background(), vr); err != nil </span><span class="cov0" title="0">{
+                l.V(0).Error(err, "failed to update ValidationResult", "name", nn.Name, "namespace", nn.Namespace)
+                return
+        }</span>
+
+        <span class="cov0" title="0">l.V(0).Info(
+                "Updated ValidationResult", "state", res.State, "reason", res.Condition.ValidationRule,
+                "message", res.Condition.Message, "details", res.Condition.Details,
+                "failures", res.Condition.Failures, "time", res.Condition.LastValidationTime,
+        )</span>
+}
+
+// updateValidationResult updates the ValidationResult for the active validation rule
+func updateValidationResult(vr *v1alpha1.ValidationResult, res *types.ValidationResult, resErr error) <span class="cov8" title="1">{
+
+        // Finalize result State and Condition in the event of an unexpected error
+        if resErr != nil </span><span class="cov8" title="1">{
+                res.State = ptr.Ptr(v1alpha1.ValidationFailed)
+                res.Condition.Status = corev1.ConditionFalse
+                res.Condition.Message = validationErrorMsg
+                res.Condition.Failures = append(res.Condition.Failures, resErr.Error())
+        }</span>
+
+        // Update and/or insert the ValidationResult's Conditions with the latest Condition
+        <span class="cov8" title="1">idx := getConditionIndexByValidationRule(vr.Status.Conditions, res.Condition.ValidationRule)
+        if idx == -1 </span><span class="cov8" title="1">{
+                vr.Status.Conditions = append(vr.Status.Conditions, *res.Condition)
+        }</span> else<span class="cov8" title="1"> {
+                vr.Status.Conditions[idx] = *res.Condition
+        }</span>
+
+        // Set State to:
+        // - ValidationFailed if ANY condition failed
+        // - ValidationSucceeded if ALL conditions succeeded
+        // - ValidationInProgress otherwise
+        <span class="cov8" title="1">vr.Status.State = *res.State
+        for _, c := range vr.Status.Conditions </span><span class="cov8" title="1">{
+                if c.Status == corev1.ConditionTrue </span><span class="cov8" title="1">{
+                        vr.Status.State = v1alpha1.ValidationSucceeded
+                }</span>
+                <span class="cov8" title="1">if c.Status == corev1.ConditionFalse </span><span class="cov8" title="1">{
+                        vr.Status.State = v1alpha1.ValidationFailed
+                        break</span>
+                }
+        }
+}
+
+// getInvalidConditions filters a ValidationCondition array and returns all conditions corresponding to a failed validation
+func getInvalidConditions(conditions []v1alpha1.ValidationCondition) []v1alpha1.ValidationCondition <span class="cov0" title="0">{
+        invalidConditions := make([]v1alpha1.ValidationCondition, 0)
+        for _, c := range conditions </span><span class="cov0" title="0">{
+                if strings.HasPrefix(c.ValidationRule, constants.ValidationRulePrefix) &amp;&amp; c.Status == corev1.ConditionFalse </span><span class="cov0" title="0">{
+                        invalidConditions = append(invalidConditions, c)
+                }</span>
+        }
+        <span class="cov0" title="0">return invalidConditions</span>
+}
+
+// getConditionIndexByValidationRule retrieves the index of a condition from a ValidationCondition array matching a specific reason
+func getConditionIndexByValidationRule(conditions []v1alpha1.ValidationCondition, validationRule string) int <span class="cov8" title="1">{
+        for i, c := range conditions </span><span class="cov8" title="1">{
+                if c.ValidationRule == validationRule </span><span class="cov8" title="1">{
+                        return i
+                }</span>
+        }
+        <span class="cov8" title="1">return -1</span>
+}
+</pre>
+		
+		</div>
+	</body>
+	<script>
+	(function() {
+		var files = document.getElementById('files');
+		var visible;
+		files.addEventListener('change', onChange, false);
+		function select(part) {
+			if (visible)
+				visible.style.display = 'none';
+			visible = document.getElementById(part);
+			if (!visible)
+				return;
+			files.value = part;
+			visible.style.display = 'block';
+			location.hash = part;
+		}
+		function onChange() {
+			select(files.value);
+			window.scrollTo(0, 0);
+		}
+		if (location.hash != "") {
+			select(location.hash.substr(1));
+		}
+		if (!visible) {
+			select("file0");
+		}
+	})();
+	</script>
+</html>
